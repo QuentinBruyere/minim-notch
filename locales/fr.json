@@ -317,6 +317,7 @@
   "timer.step_hint": "Ce que les boutons − et + autour de la durée retirent ou ajoutent.",
   "timer.step_invalid": "Ce pas n'est pas proposé",
   "tray.quit": "Quitter Minim Notch",
+  "tray.restart": "Redémarrer Minim Notch",
   "tray.settings": "Paramètres…",
   "tray.toggle": "Afficher / masquer le notch",
   "tray.update": "Mise à jour disponible ({version})",

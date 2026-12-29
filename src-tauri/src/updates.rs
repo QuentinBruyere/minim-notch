@@ -71,7 +71,7 @@ fn set_status(app: &AppHandle, status: Status) {
     // The tray menu lists an available update.
     let available = |s: &Status| matches!(s, Status::Available { .. });
     if available(&before) != available(&status)
-        && let Err(e) = crate::tray::retranslate(app)
+        && let Err(e) = crate::tray::refresh(app)
     {
         log::warn!("cannot update the tray menu: {e}");
     }

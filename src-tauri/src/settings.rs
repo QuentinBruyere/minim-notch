@@ -454,6 +454,10 @@ pub fn set_appearance(app: AppHandle, appearance: crate::config::Appearance) {
 #[tauri::command]
 pub fn set_auto_hide(app: AppHandle, enabled: bool) {
     update_config(&app, |c| c.auto_hide = enabled);
+    // The tray menu shows it checked or not.
+    if let Err(e) = crate::tray::refresh(&app) {
+        log::warn!("cannot update the tray menu: {e}");
+    }
     changed(&app);
 }
 
@@ -505,7 +509,7 @@ pub fn set_notch_grain(app: AppHandle, grain: u8) {
 pub fn set_language(app: AppHandle, language: Option<String>) {
     update_config(&app, |c| c.language = language.clone());
     crate::i18n::set_language(crate::i18n::resolve(language.as_deref()));
-    if let Err(e) = crate::tray::retranslate(&app) {
+    if let Err(e) = crate::tray::refresh(&app) {
         log::warn!("cannot translate the tray menu: {e}");
     }
     if let Some(window) = app.get_webview_window(SETTINGS_LABEL)

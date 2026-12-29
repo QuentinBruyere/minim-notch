@@ -44,7 +44,7 @@ Follow what comes next on the [roadmap](https://minim-notch.com/roadmap/).
 - **Never in your way**: never steals the focus, clicks pass through outside its shape, hides when an app is in full screen (optional).
 - **Anywhere**: on any edge of any screen, at any spot along that edge.
 - **Notch or pill**: attached to the edge, or floating like an island.
-- **Auto-hide**: the notch tucks into the edge when you do not use it and comes back on hover.
+- **Auto-hide**: the notch tucks into the edge when you do not use it and comes back on hover. Turn it on or off from the tray icon's menu.
 - **Pinned modules**: give a module its own mini-notch next to the main one.
 - **Companions**: little pixel-art creatures that act out what is happening. You can draw and import your own.
 - **Your style**: light or dark theme, custom color and opacity.
