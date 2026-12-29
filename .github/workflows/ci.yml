@@ -4,7 +4,14 @@ on:
   push:
     branches: [dev, main]
   pull_request:
+  # Run by hand, it also builds the macOS app and starts it.
   workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: macOS machine (another one when GitHub has none free)
+        type: choice
+        default: macos-latest
+        options: [macos-latest, macos-15, macos-15-intel]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -49,7 +56,7 @@ jobs:
           - name: Windows
             os: windows-latest
           - name: macOS
-            os: macos-latest
+            os: ${{ inputs.macos_runner || 'macos-latest' }}
           - name: Linux
             os: ubuntu-latest
     steps:
@@ -90,3 +97,70 @@ jobs:
       - name: Run Rust tests
         working-directory: src-tauri
         run: cargo test
+
+  macos-installer:
+    name: macOS installer, started once
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      # Both kinds of Mac in one installer.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install front-end dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Not signed by an Apple developer account: macOS asks to confirm the
+      # first launch in its privacy settings.
+      - name: Build the installer
+        run: pnpm tauri build --target universal-apple-darwin
+
+      # Starts it for real: pictures of the closed and open notch, and its log.
+      - name: Try it
+        run: |
+          mkdir -p "$RUNNER_TEMP/try"
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/Minim Notch.app"
+          codesign -dv "$APP" 2>&1 | head -5
+          open "$APP"
+          sleep 12
+          screencapture -x "$RUNNER_TEMP/try/closed.png" || true
+          cat > "$RUNNER_TEMP/move.swift" <<'SWIFT'
+          import CoreGraphics
+          import Foundation
+          let width = CGDisplayBounds(CGMainDisplayID()).width
+          for y in stride(from: 200.0, through: 12.0, by: -8.0) {
+            CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
+                    mouseCursorPosition: CGPoint(x: width / 2, y: y), mouseButton: .left)?
+              .post(tap: .cghidEventTap)
+            usleep(15000)
+          }
+          SWIFT
+          swift "$RUNNER_TEMP/move.swift" || true
+          sleep 2
+          screencapture -x "$RUNNER_TEMP/try/open.png" || true
+          cp ~/Library/Logs/dev.minim-notch.app/*.log "$RUNNER_TEMP/try/" || true
+          cat "$RUNNER_TEMP"/try/*.log || true
+          pgrep -fl "Minim Notch.app"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-try
+          path: |
+            ${{ runner.temp }}/try
+            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          retention-days: 7

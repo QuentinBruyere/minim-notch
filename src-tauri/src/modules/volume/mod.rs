@@ -129,6 +129,10 @@ impl Module for Volume {
         crate::t!("volume.description")
     }
 
+    fn available(&self) -> bool {
+        cfg!(windows)
+    }
+
     fn enabled_by_default(&self) -> bool {
         false
     }

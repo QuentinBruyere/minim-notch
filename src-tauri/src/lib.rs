@@ -212,6 +212,7 @@ pub fn emit_status(app: &AppHandle) {
 /// `tauri::generate_context!()` in the calling binary: its tauri.conf.json
 /// decides the product, the front-end and the bundle.
 pub fn run(context: tauri::Context, mut modules: Vec<Box<dyn Module>>) {
+    modules.retain(|m| m.available());
     tauri::Builder::default()
         // A second launch would fail to bind the hook port: bring the running
         // one forward instead, notch and settings (e.g. from the Start menu).
@@ -333,6 +334,8 @@ pub fn run(context: tauri::Context, mut modules: Vec<Box<dyn Module>>) {
             let window = app
                 .get_webview_window(NOTCH_LABEL)
                 .expect("notch window is declared in tauri.conf.json");
+            #[cfg(target_os = "macos")]
+            platform::setup(&window)?;
             platform::hide_frame(&window)?;
             platform::track_foreground(&window)?;
             notch::place(&window)?;
@@ -383,6 +386,17 @@ pub fn run(context: tauri::Context, mut modules: Vec<Box<dyn Module>>) {
                 });
             }
         })
-        .run(context)
-        .expect("error while running Minim Notch");
+        .build(context)
+        .expect("error while starting Minim Notch")
+        .run(|_app, _event| {
+            // Opened again from the Finder or Spotlight while running: there
+            // is no Dock icon, show something.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                notch::set_user_visible(_app, true);
+                if let Err(e) = settings::open(_app) {
+                    log::error!("cannot open settings: {e}");
+                }
+            }
+        });
 }

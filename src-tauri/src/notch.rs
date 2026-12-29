@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::placement::{self, Area, Edge, Placement, Screen, Style};
 use crate::resistance::Rect;
@@ -94,10 +94,10 @@ fn compact_shape(edge: Edge, style: Style) -> (f64, f64, f64) {
 }
 
 /// Length of the compact notch along `edge`, in physical pixels.
-fn compact_length(window: &WebviewWindow, edge: Edge) -> tauri::Result<i32> {
+fn compact_length(edge: Edge, scale: f64) -> i32 {
     let (width, height, _) = compact_shape(edge, Style::Notch);
     let length = if edge.is_vertical() { height } else { width };
-    Ok((length * window.scale_factor()?).round() as i32)
+    (length * scale).round() as i32
 }
 
 fn current_placement(window: &WebviewWindow) -> Placement {
@@ -192,13 +192,16 @@ pub fn apply_hit_area(window: &WebviewWindow) -> tauri::Result<()> {
 /// it is past the safety margin around `area` too. Stopped by `cancel_leave`
 /// or the next call.
 pub fn watch_leave(window: &WebviewWindow, area: Bounds) -> tauri::Result<()> {
-    let scale = window.scale_factor()?;
+    let scale = cursor_scale(window)?;
     let position = window.outer_position()?;
+    // The window's position in the cursor's pixels (the same but on macOS).
+    let ratio = scale / window.scale_factor()?;
+    let (x, y) = (f64::from(position.x) * ratio, f64::from(position.y) * ratio);
     // In physical screen pixels, margin included.
-    let left = f64::from(position.x) + (area.x - SAFETY_MARGIN) * scale;
-    let top = f64::from(position.y) + (area.y - SAFETY_MARGIN) * scale;
-    let right = f64::from(position.x) + (area.x + area.width + SAFETY_MARGIN) * scale;
-    let bottom = f64::from(position.y) + (area.y + area.height + SAFETY_MARGIN) * scale;
+    let left = x + (area.x - SAFETY_MARGIN) * scale;
+    let top = y + (area.y - SAFETY_MARGIN) * scale;
+    let right = x + (area.x + area.width + SAFETY_MARGIN) * scale;
+    let bottom = y + (area.y + area.height + SAFETY_MARGIN) * scale;
     let app = window.app_handle().clone();
     let watch = LEAVE_WATCH.fetch_add(1, Ordering::Relaxed) + 1;
     std::thread::spawn(move || {
@@ -353,7 +356,9 @@ fn cursor_along(window: &WebviewWindow, placement: &Placement) -> tauri::Result<
     } else {
         cursor.x
     };
-    Ok(along.round() as i32)
+    // In the pixels of the notch's screen (the same but on macOS).
+    let ratio = target_scale(window)? / cursor_scale(window)?;
+    Ok((along * ratio).round() as i32)
 }
 
 /// Mouse button pressed on the notch in move mode.
@@ -377,8 +382,9 @@ pub fn drag(window: &WebviewWindow) -> tauri::Result<()> {
         return Ok(());
     };
     let delta = cursor_along(window, &start)? - cursor_start;
-    let compact = compact_length(window, start.edge)?;
-    let snap = (SNAP * window.scale_factor()?).round() as i32;
+    let scale = target_scale(window)?;
+    let compact = compact_length(start.edge, scale);
+    let snap = (SNAP * scale).round() as i32;
     let offset = placement::dragged_offset(&start, area, compact, delta, snap);
     window
         .state::<AppState>()
@@ -443,8 +449,51 @@ pub fn screens(app: &AppHandle) -> tauri::Result<Vec<Screen>> {
 /// of the primary one if it is not connected (DF-0006, step 2).
 fn work_area(window: &WebviewWindow) -> tauri::Result<Option<Area>> {
     let screens = screens(window.app_handle())?;
+    let placement = current_placement(window);
+    let Some(screen) = placement::choose_screen(&screens, placement.screen.as_deref()) else {
+        return Ok(None);
+    };
+    // macOS: at the top, over the menu bar like a MacBook's notch. Below it
+    // on a screen with a real one, which would hide the middle of ours.
+    #[cfg(target_os = "macos")]
+    if placement.edge == Edge::Top
+        && !platform::has_camera_notch(window.app_handle(), screen.bounds, target_scale(window)?)
+    {
+        return Ok(Some(screen.bounds));
+    }
+    Ok(Some(screen.work_area))
+}
+
+/// Scale of the screen the notch goes on. Windows moves windows in physical
+/// pixels, whatever the screen.
+#[cfg(not(target_os = "macos"))]
+fn target_scale(window: &WebviewWindow) -> tauri::Result<f64> {
+    window.scale_factor()
+}
+
+/// macOS works in points: each screen's physical pixels are only meant with
+/// its own scale, not with the one of the screen the window is still on.
+#[cfg(target_os = "macos")]
+fn target_scale(window: &WebviewWindow) -> tauri::Result<f64> {
+    let app = window.app_handle();
+    let screens = screens(app)?;
     let wanted = current_placement(window).screen;
-    Ok(placement::choose_screen(&screens, wanted.as_deref()).map(|s| s.work_area))
+    let id = placement::choose_screen(&screens, wanted.as_deref()).map(|s| &s.id);
+    match app.available_monitors()?.iter().find(|m| m.name() == id) {
+        Some(monitor) => Ok(monitor.scale_factor()),
+        None => window.scale_factor(),
+    }
+}
+
+/// Scale of the cursor positions given by the system: on macOS, the primary
+/// screen's, wherever the cursor is.
+fn cursor_scale(window: &WebviewWindow) -> tauri::Result<f64> {
+    if cfg!(target_os = "macos")
+        && let Some(primary) = window.primary_monitor()?
+    {
+        return Ok(primary.scale_factor());
+    }
+    window.scale_factor()
 }
 
 /// Glues the notch window to the chosen edge of the work area (DF-0006).
@@ -456,6 +505,7 @@ pub fn place(window: &WebviewWindow) -> tauri::Result<()> {
         return Ok(());
     };
     let placement = current_placement(window);
+    let scale = target_scale(window)?;
     // Resized only with the edge, the screen or the scale, never to animate:
     // resizing a WebView2 flashes.
     let depth = if placement.edge.is_vertical() {
@@ -463,32 +513,61 @@ pub fn place(window: &WebviewWindow) -> tauri::Result<()> {
     } else {
         WINDOW_DEPTH
     };
-    let depth = (depth * window.scale_factor()?).round() as i32;
+    let depth = (depth * scale).round() as i32;
     let size = placement::window_size(placement.edge, area, depth);
     let current = window.outer_size()?;
     if (current.width as i32, current.height as i32) != size {
-        window.set_size(PhysicalSize::new(size.0 as u32, size.1 as u32))?;
+        set_size(window, size, scale)?;
     }
     let layout = placement::layout(
         &placement,
         area,
         size,
-        compact_length(window, placement.edge)?,
+        compact_length(placement.edge, scale),
         // Tucked, the pill sits against the edge like the notch (DF-0018).
         if TUCKED.load(Ordering::Relaxed) {
             0
         } else {
-            placement.gap_px(window.scale_factor()?)
+            placement.gap_px(scale)
         },
     );
-    window.set_position(PhysicalPosition::new(layout.window.0, layout.window.1))?;
+    set_position(window, layout.window, scale)?;
 
-    let anchor = Some(f64::from(layout.anchor) / window.scale_factor()?);
+    let anchor = Some(f64::from(layout.anchor) / scale);
     let previous = std::mem::replace(&mut *ANCHOR.lock().unwrap(), anchor);
     if previous != anchor {
         crate::emit_status(window.app_handle());
     }
     Ok(())
+}
+
+/// Size and position in the target screen's physical pixels.
+#[cfg(not(target_os = "macos"))]
+fn set_size(window: &WebviewWindow, size: (i32, i32), _scale: f64) -> tauri::Result<()> {
+    window.set_size(tauri::PhysicalSize::new(size.0 as u32, size.1 as u32))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn set_position(window: &WebviewWindow, at: (i32, i32), _scale: f64) -> tauri::Result<()> {
+    window.set_position(tauri::PhysicalPosition::new(at.0, at.1))
+}
+
+/// In points: Tauri would convert pixels with the scale of the screen the
+/// window is still on.
+#[cfg(target_os = "macos")]
+fn set_size(window: &WebviewWindow, size: (i32, i32), scale: f64) -> tauri::Result<()> {
+    window.set_size(tauri::LogicalSize::new(
+        f64::from(size.0) / scale,
+        f64::from(size.1) / scale,
+    ))
+}
+
+#[cfg(target_os = "macos")]
+fn set_position(window: &WebviewWindow, at: (i32, i32), scale: f64) -> tauri::Result<()> {
+    window.set_position(tauri::LogicalPosition::new(
+        f64::from(at.0) / scale,
+        f64::from(at.1) / scale,
+    ))
 }
 
 /// Shows the notch and restores the overlay styles Tauri resets on show.

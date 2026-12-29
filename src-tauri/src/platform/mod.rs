@@ -62,7 +62,15 @@ pub use windows::{
     track_foreground,
 };
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+pub use macos::{
+    bring_to_front, foreground_class, fullscreen_on_notch_screen, give_back_foreground,
+    has_camera_notch, os_version, prepare_overlay, restrict_to_shapes, setup,
+};
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn prepare_overlay(_window: &tauri::WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
@@ -72,7 +80,7 @@ pub fn track_foreground(_notch: &tauri::WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn give_back_foreground() {}
 
 #[cfg(not(windows))]
@@ -80,13 +88,13 @@ pub fn hide_frame(_window: &tauri::WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn fullscreen_on_notch_screen(_notch: &tauri::WebviewWindow) -> bool {
     false
 }
 
-/// Outside Windows the window itself is resized around the cards for now.
-#[cfg(not(windows))]
+/// On Linux the window itself is resized around the cards for now.
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn restrict_to_shapes(
     window: &tauri::WebviewWindow,
     _edge: crate::placement::Edge,
@@ -117,7 +125,7 @@ pub fn set_resistance_rect(_rect: crate::resistance::Rect) {}
 #[cfg(not(windows))]
 pub fn set_resistance_strength(_strength: crate::resistance::Strength) {}
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn bring_to_front(window: &tauri::WebviewWindow) -> tauri::Result<()> {
     window.set_focus()
 }
@@ -127,12 +135,12 @@ pub fn take_breakthrough() -> Option<crate::resistance::Breakthrough> {
     None
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn foreground_class() -> String {
     String::new()
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn os_version() -> String {
     std::env::consts::OS.to_owned()
 }

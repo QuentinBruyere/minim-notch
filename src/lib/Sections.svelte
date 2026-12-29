@@ -371,7 +371,8 @@
     transition: background-color 150ms ease;
   }
 
-  .row.pickable:hover {
+  .row.pickable:hover,
+  .row.pickable:global([data-hover]) {
     background: var(--notch-button);
   }
 
@@ -483,6 +484,7 @@
   }
 
   .stepper .value.editable:hover,
+  .stepper .value.editable:global([data-hover]),
   .stepper .value.typed {
     background: var(--notch-button);
   }
@@ -512,11 +514,13 @@
       opacity 150ms ease;
   }
 
-  .action.text:hover {
+  .action.text:hover,
+  .action.text:global([data-hover]) {
     opacity: 1;
   }
 
-  .action:hover {
+  .action:hover,
+  .action:global([data-hover]) {
     background: var(--notch-button-hover);
   }
 

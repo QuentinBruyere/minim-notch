@@ -261,6 +261,10 @@ pub trait Module: Send + Sync + 'static {
     fn locales(&self) -> &'static [(&'static str, &'static str)] {
         &[]
     }
+    /// Whether the module works on this system; else it is not offered at all.
+    fn available(&self) -> bool {
+        true
+    }
     /// Whether the module runs until the user turns it off or on.
     fn enabled_by_default(&self) -> bool {
         true

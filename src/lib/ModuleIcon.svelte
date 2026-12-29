@@ -50,7 +50,8 @@
       opacity 150ms ease;
   }
 
-  .icon-button:hover {
+  .icon-button:hover,
+  .icon-button:global([data-hover]) {
     opacity: 1;
     background: var(--notch-button);
   }

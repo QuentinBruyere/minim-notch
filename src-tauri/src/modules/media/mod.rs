@@ -205,6 +205,10 @@ impl Module for Media {
         t!("media.name")
     }
 
+    fn available(&self) -> bool {
+        cfg!(windows)
+    }
+
     fn description(&self) -> String {
         t!("media.description")
     }

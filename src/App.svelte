@@ -4,6 +4,7 @@
   import Notch from './lib/Notch.svelte'
   import Pin from './lib/Pin.svelte'
   import { setLanguage } from './lib/i18n.svelte'
+  import { followCursor, refreshHover } from './lib/cursor'
   import { setNotchSections } from './lib/companions/mood.svelte'
   import { applyAppearance, setNotchColor } from './lib/theme'
   import {
@@ -108,6 +109,8 @@
   $effect(() => applyAppearance(status.appearance))
   $effect(() => setNotchSections(content.sections))
   $effect(() => setLanguage(status.language))
+  // macOS only: the hover, from the backend.
+  $effect(followCursor)
   let notice = $state<string | null>(null)
   let hovered = $state(false)
   let alerting = $state(false)
@@ -730,6 +733,7 @@
     resizeTimer = setTimeout(() => {
       trails = new Map(next.map(({ key, ...shape }) => [key, shape]))
       void invoke('set_hit_area', { shapes: settled })
+      refreshHover()
     }, duration + 10)
   })
 
