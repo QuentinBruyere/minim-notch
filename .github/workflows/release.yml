@@ -1,9 +1,9 @@
 name: Release
 
 # Pushing a version tag (e.g. v0.2.0, equal to the version in
-# src-tauri/tauri.conf.json) builds the signed Windows installers and
-# publishes them in a GitHub release, with the latest.json manifest read by
-# the updater of installed copies.
+# src-tauri/tauri.conf.json) builds the signed installers of every system in a
+# draft release, with the latest.json manifest read by the updater of installed
+# copies. The release only goes public once they are all there.
 on:
   push:
     tags: ['v*']
@@ -12,20 +12,42 @@ permissions:
   contents: write
 
 jobs:
-  windows:
-    name: Windows installers
-    runs-on: windows-latest
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # One at a time: each adds its part to the same latest.json.
+      max-parallel: 1
+      matrix:
+        include:
+          - name: Windows installer
+            os: windows-latest
+          # The oldest supported: what is built there runs on later ones.
+          - name: Linux installers
+            os: ubuntu-22.04
+          # An Intel machine: GitHub often has no free Apple silicon one. The
+          # app is built for both.
+          - name: macOS installer
+            os: macos-15-intel
+            args: --target universal-apple-darwin
+            targets: aarch64-apple-darwin, x86_64-apple-darwin
     steps:
       - uses: actions/checkout@v5
 
       - name: Check the tag matches the app version
-        shell: pwsh
+        shell: bash
         run: |
-          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ("v$version" -ne "${{ github.ref_name }}") {
-            Write-Error "Tag ${{ github.ref_name }} does not match version $version in tauri.conf.json"
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in tauri.conf.json"
             exit 1
-          }
+          fi
+
+      - name: Install the system libraries Tauri needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
 
       - uses: pnpm/action-setup@v4
 
@@ -35,6 +57,8 @@ jobs:
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -55,7 +79,7 @@ jobs:
           # Also the notes shown by the in-app update banner: left empty, the
           # download guide below is for the GitHub page only.
           releaseBody: ''
-          releaseDraft: false
+          releaseDraft: true
           # A pre-release would not be "latest": installed copies read
           # releases/latest/download/latest.json.
           prerelease: false
@@ -63,33 +87,50 @@ jobs:
           updaterJsonPreferNsis: true
           # Signed update files, only when publishing: a plain
           # `pnpm tauri build` works without the key.
-          args: --config src-tauri/tauri.release.conf.json
+          args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
 
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
       # The updater reads the signatures inside latest.json: the .sig files
       # would only confuse people looking for the installer.
-      - name: Remove the signature files and add the download guide
+      - name: Check the manifest, remove the signature files, publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
+          gh release download $env:TAG --pattern latest.json
+          $platforms = (Get-Content latest.json -Raw | ConvertFrom-Json).platforms.PSObject.Properties.Name
+          foreach ($wanted in 'windows-x86_64', 'darwin-aarch64', 'darwin-x86_64', 'linux-x86_64') {
+            if ($platforms -notcontains $wanted) { throw "latest.json lacks ${wanted}: $platforms" }
+          }
           $assets = gh release view $env:TAG --json assets --jq '.assets[].name'
           foreach ($name in $assets | Where-Object { $_ -like '*.sig' }) {
             gh release delete-asset $env:TAG $name --yes
           }
-          $installer = $assets | Where-Object { $_ -like '*-setup.exe' } | Select-Object -First 1
-          $changes = gh api "repos/${{ github.repository }}/releases/generate-notes" -f tag_name=$env:TAG --jq .body
+          function Link($pattern) {
+            $name = $assets | Where-Object { $_ -like $pattern } | Select-Object -First 1
+            if (-not $name) { throw "No $pattern in the release" }
+            "[$name](https://github.com/$env:GH_REPO/releases/download/$env:TAG/$name)"
+          }
+          $changes = gh api "repos/$env:GH_REPO/releases/generate-notes" -f tag_name=$env:TAG --jq .body
           $changes = $changes -join "`n"
           $body = @"
           ## Download
 
-          **Windows 10 / 11: [$installer](https://github.com/${{ github.repository }}/releases/download/$env:TAG/$installer)**, then run it.
+          - **Windows 10 / 11**: $(Link '*-setup.exe'), then run it.
+          - **macOS 11 or later**: $(Link '*.dmg'), then drag Minim Notch to Applications. The first time, macOS blocks it (the app is not signed with a paid Apple account yet): open System Settings, Privacy & Security, and click "Open Anyway".
+          - **Ubuntu 22.04 or later, Debian**: $(Link '*.deb'), or $(Link '*.AppImage') for other distributions.
 
           Already installed? Minim Notch tells you about this version itself (Settings, About).
 
-          The latest.json file is read by the automatic updates: nothing to download.
+          The latest.json and .app.tar.gz files are for the automatic updates: nothing to download.
 
           $changes
           "@
           Set-Content -Path notes.md -Value $body -Encoding utf8NoBOM
-          gh release edit $env:TAG --notes-file notes.md
+          gh release edit $env:TAG --notes-file notes.md --draft=false --latest

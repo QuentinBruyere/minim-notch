@@ -186,11 +186,7 @@ impl Module for Volume {
     }
 
     fn placeholder(&self) -> Option<String> {
-        Some(if cfg!(windows) {
-            t!("volume.no_output")
-        } else {
-            t!("volume.windows_only")
-        })
+        Some(crate::t!("volume.no_output"))
     }
 
     /// `mute` toggles the sound, `set:<0-100>` comes from the slider.

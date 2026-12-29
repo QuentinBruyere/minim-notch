@@ -62,7 +62,7 @@ minim-notch >"$out/stdout.log" 2>&1 &
 app=$!
 sleep 10
 shot() { import -window root "$out/$1.png"; }
-active() { echo "$1: active window $(xdotool getactivewindow getwindowclassname 2>&1)" | tee -a "$out/checks.txt"; }
+active() { echo "$1: active window $(xdotool getactivewindow getwindowname 2>&1)" | tee -a "$out/checks.txt"; }
 shot 1-closed
 active "before"
 xdotool mousemove 640 100 mousemove 640 18

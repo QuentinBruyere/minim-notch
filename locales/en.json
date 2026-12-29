@@ -123,7 +123,6 @@
   "media.scroll": "Scroll texts that are too long",
   "media.scroll_hint": "In the closed notch and the pin, \"Title – Artist\" scrolls if it does not fit; otherwise it is cut.",
   "media.untitled": "Untitled",
-  "media.windows_only": "Only available on Windows",
   "notch.menu.pin": "Pin",
   "notch.menu.unpin": "Unpin",
   "notch.more": "{count} more, in the open notch",
@@ -332,6 +331,5 @@
   "volume.percent": "{percent}%",
   "volume.replace_windows": "Replace the Windows display",
   "volume.replace_windows_hint": "The volume keys go through Minim Notch: Windows no longer shows its volume window, the notch shows the level instead.",
-  "volume.unmute": "Unmute",
-  "volume.windows_only": "Only available on Windows"
+  "volume.unmute": "Unmute"
 }

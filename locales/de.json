@@ -123,7 +123,6 @@
   "media.scroll": "Zu lange Texte durchlaufen lassen",
   "media.scroll_hint": "Im geschlossenen Notch und im angehefteten Modul läuft „Titel – Interpret“ durch, wenn er nicht passt; sonst wird er abgeschnitten.",
   "media.untitled": "Ohne Titel",
-  "media.windows_only": "Nur unter Windows verfügbar",
   "notch.menu.pin": "Anheften",
   "notch.menu.unpin": "Lösen",
   "notch.more": "{count} weitere, in der geöffneten Notch",
@@ -332,6 +331,5 @@
   "volume.percent": "{percent} %",
   "volume.replace_windows": "Windows-Anzeige ersetzen",
   "volume.replace_windows_hint": "Die Lautstärketasten laufen über Minim Notch: Windows zeigt sein Lautstärkefenster nicht mehr an, stattdessen zeigt der Notch den Pegel.",
-  "volume.unmute": "Ton einschalten",
-  "volume.windows_only": "Nur unter Windows verfügbar"
+  "volume.unmute": "Ton einschalten"
 }

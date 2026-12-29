@@ -235,7 +235,7 @@ impl Module for Media {
     }
 
     fn items(&self) -> Vec<Item> {
-        if !cfg!(windows) || !self.inner.running.load(Ordering::Relaxed) {
+        if !self.inner.running.load(Ordering::Relaxed) {
             return Vec::new();
         }
         let track = self.inner.track.lock().unwrap().clone();
@@ -247,11 +247,7 @@ impl Module for Media {
     }
 
     fn placeholder(&self) -> Option<String> {
-        Some(if cfg!(windows) {
-            t!("media.none")
-        } else {
-            t!("media.windows_only")
-        })
+        Some(t!("media.none"))
     }
 
     fn settings(&self) -> Value {

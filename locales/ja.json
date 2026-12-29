@@ -123,7 +123,6 @@
   "media.scroll": "長いテキストをスクロール表示",
   "media.scroll_hint": "閉じたノッチとピン留めで、「タイトル – アーティスト」が収まらないときにスクロールします。オフにすると省略されます。",
   "media.untitled": "タイトルなし",
-  "media.windows_only": "Windows でのみ利用できます",
   "notch.menu.pin": "ピン留め",
   "notch.menu.unpin": "ピン留めを外す",
   "notch.more": "他に{count}件（開いたノッチに表示）",
@@ -332,6 +331,5 @@
   "volume.percent": "{percent}%",
   "volume.replace_windows": "Windows の表示を置き換える",
   "volume.replace_windows_hint": "音量キーを Minim Notch が処理します。Windows の音量ウィンドウは表示されず、代わりにノッチに音量が表示されます。",
-  "volume.unmute": "ミュート解除",
-  "volume.windows_only": "Windows でのみ利用できます"
+  "volume.unmute": "ミュート解除"
 }

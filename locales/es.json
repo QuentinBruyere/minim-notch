@@ -123,7 +123,6 @@
   "media.scroll": "Desplazar los textos demasiado largos",
   "media.scroll_hint": "En el notch cerrado y el anclado, «Título – Artista» se desplaza si no cabe; si no, se corta.",
   "media.untitled": "Sin título",
-  "media.windows_only": "Solo disponible en Windows",
   "notch.menu.pin": "Anclar",
   "notch.menu.unpin": "Desanclar",
   "notch.more": "{count} más, en el notch abierto",
@@ -332,6 +331,5 @@
   "volume.percent": "{percent} %",
   "volume.replace_windows": "Reemplazar la ventana de Windows",
   "volume.replace_windows_hint": "Las teclas de volumen pasan por Minim Notch: Windows ya no muestra su ventana de volumen, el notch muestra el nivel en su lugar.",
-  "volume.unmute": "Activar el sonido",
-  "volume.windows_only": "Solo disponible en Windows"
+  "volume.unmute": "Activar el sonido"
 }
