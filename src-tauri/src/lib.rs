@@ -8,6 +8,8 @@ pub mod modules;
 mod notch;
 mod placement;
 mod platform;
+// Only the Windows mouse hook uses it for now.
+#[cfg_attr(not(windows), allow(dead_code))]
 mod resistance;
 mod settings;
 mod tray;

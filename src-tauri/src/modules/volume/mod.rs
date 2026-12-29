@@ -17,6 +17,7 @@ use crate::platform::{self, Key, KeyGroup};
 use crate::t;
 
 /// How long the closed notch shows a volume changed elsewhere.
+#[cfg_attr(not(windows), allow(dead_code))]
 const SPOTLIGHT: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// The module's settings.
@@ -69,6 +70,7 @@ struct Inner {
 impl Inner {
     /// A new level from the audio thread; `external`: not set from the notch,
     /// which then shows it briefly.
+    #[cfg_attr(not(windows), allow(dead_code))]
     fn changed(self: &Arc<Self>, level: Option<Level>, external: bool) {
         let had = std::mem::replace(&mut *self.level.lock().unwrap(), level).is_some();
         // An output appeared or went away: the keys follow.

@@ -19,6 +19,7 @@ pub struct Shape {
 /// A volume or media key that a module can take over from Windows, which
 /// then shows nothing (ADR-0020).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub enum Key {
     VolumeUp,
     VolumeDown,
@@ -38,6 +39,7 @@ pub enum KeyGroup {
 }
 
 impl Key {
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub fn group(self) -> KeyGroup {
         match self {
             Key::VolumeUp | Key::VolumeDown | Key::VolumeMute => KeyGroup::Volume,

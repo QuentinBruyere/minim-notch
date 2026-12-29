@@ -90,6 +90,7 @@ impl Track {
     }
 
     /// Same track, whatever its state: another one shows briefly.
+    #[cfg_attr(not(windows), allow(dead_code))]
     fn same_as(&self, other: &Track) -> bool {
         self.title == other.title && self.artist == other.artist
     }
@@ -129,6 +130,7 @@ struct Inner {
 
 impl Inner {
     /// A new state from the media thread.
+    #[cfg_attr(not(windows), allow(dead_code))]
     fn changed(self: &Arc<Self>, track: Option<Track>) {
         let previous = std::mem::replace(&mut *self.track.lock().unwrap(), track.clone());
         // Something to control appeared or went away: the keys follow.
