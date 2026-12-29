@@ -60,6 +60,10 @@ static LEAVE_WATCH: AtomicU64 = AtomicU64::new(0);
 /// How often `watch_leave` reads the cursor position.
 const LEAVE_POLL: Duration = Duration::from_millis(30);
 
+/// How long an open shape waits for the cursor to come back when nobody can
+/// tell where it went (`platform::cursor_known_everywhere`).
+const LEAVE_DELAY: Duration = Duration::from_millis(250);
+
 /// Drag in progress (DF-0006, step 3): placement and cursor position (along
 /// the edge, physical pixels) when the button was pressed.
 static DRAG: Mutex<Option<(Placement, i32)>> = Mutex::new(None);
@@ -205,6 +209,14 @@ pub fn watch_leave(window: &WebviewWindow, area: Bounds) -> tauri::Result<()> {
     let app = window.app_handle().clone();
     let watch = LEAVE_WATCH.fetch_add(1, Ordering::Relaxed) + 1;
     std::thread::spawn(move || {
+        if !platform::cursor_known_everywhere() {
+            // No margin then, a moment to come back instead.
+            std::thread::sleep(LEAVE_DELAY);
+            if LEAVE_WATCH.load(Ordering::Relaxed) == watch {
+                let _ = app.emit_to(NOTCH_LABEL, "pointer-left", ());
+            }
+            return;
+        }
         loop {
             std::thread::sleep(LEAVE_POLL);
             if LEAVE_WATCH.load(Ordering::Relaxed) != watch {
@@ -542,9 +554,14 @@ pub fn place(window: &WebviewWindow) -> tauri::Result<()> {
 }
 
 /// Size and position in the target screen's physical pixels.
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
 fn set_size(window: &WebviewWindow, size: (i32, i32), _scale: f64) -> tauri::Result<()> {
     window.set_size(tauri::PhysicalSize::new(size.0 as u32, size.1 as u32))
+}
+
+#[cfg(target_os = "linux")]
+fn set_size(window: &WebviewWindow, size: (i32, i32), scale: f64) -> tauri::Result<()> {
+    platform::set_size(window, f64::from(size.0) / scale, f64::from(size.1) / scale)
 }
 
 #[cfg(not(target_os = "macos"))]

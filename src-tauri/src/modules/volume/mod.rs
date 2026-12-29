@@ -1,9 +1,17 @@
 //! Volume module (DF-0013): the volume of the default audio output, shown
-//! and set from the notch. Windows only for now: Core Audio tells it about
-//! every change (keys, Windows mixer, other apps), so it never polls.
+//! and set from the notch. The system tells it about every change (keys,
+//! mixer, other apps), so it never polls.
 
 #[cfg(windows)]
 mod endpoint;
+#[cfg(not(windows))]
+mod follow;
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod system;
+#[cfg(target_os = "macos")]
+#[path = "macos.rs"]
+mod system;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
@@ -17,7 +25,6 @@ use crate::platform::{self, Key, KeyGroup};
 use crate::t;
 
 /// How long the closed notch shows a volume changed elsewhere.
-#[cfg_attr(not(windows), allow(dead_code))]
 const SPOTLIGHT: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// The module's settings.
@@ -70,7 +77,6 @@ struct Inner {
 impl Inner {
     /// A new level from the audio thread; `external`: not set from the notch,
     /// which then shows it briefly.
-    #[cfg_attr(not(windows), allow(dead_code))]
     fn changed(self: &Arc<Self>, level: Option<Level>, external: bool) {
         let had = std::mem::replace(&mut *self.level.lock().unwrap(), level).is_some();
         // An output appeared or went away: the keys follow.
@@ -129,10 +135,6 @@ impl Module for Volume {
         crate::t!("volume.description")
     }
 
-    fn available(&self) -> bool {
-        cfg!(windows)
-    }
-
     fn enabled_by_default(&self) -> bool {
         false
     }
@@ -140,12 +142,13 @@ impl Module for Volume {
     fn start(&self, host: &Host) {
         let _ = self.inner.host.set(host.clone());
         *self.inner.settings.lock().unwrap() = host.load_settings();
+        let inner = Arc::clone(&self.inner);
+        let on_change = move |level, external| inner.changed(level, external);
         #[cfg(windows)]
-        {
-            let inner = Arc::clone(&self.inner);
-            let commands = endpoint::spawn(move |level, external| inner.changed(level, external));
-            *self.inner.commands.lock().unwrap() = Some(commands);
-        }
+        let commands = endpoint::spawn(on_change);
+        #[cfg(not(windows))]
+        let commands = follow::spawn(on_change);
+        *self.inner.commands.lock().unwrap() = Some(commands);
         self.inner.capture_keys();
         host.refresh();
     }

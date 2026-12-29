@@ -1,9 +1,14 @@
 //! Media module (DF-0017): what is playing on the computer, from whichever
 //! app (Spotify, browsers, players), with its cover, and controlled from the
-//! notch. Windows only for now: its media transport controls tell the module
-//! about every change, so it never polls (but for the progress bar, which
+//! notch. The system or the apps tell the module about every change, so it never polls (but for the progress bar, which
 //! moves every second while playing).
 
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod session;
+#[cfg(target_os = "macos")]
+#[path = "macos.rs"]
+mod session;
 #[cfg(windows)]
 mod session;
 
@@ -90,14 +95,12 @@ impl Track {
     }
 
     /// Same track, whatever its state: another one shows briefly.
-    #[cfg_attr(not(windows), allow(dead_code))]
     fn same_as(&self, other: &Track) -> bool {
         self.title == other.title && self.artist == other.artist
     }
 }
 
 /// What the notch asks the media thread to do.
-#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) enum Command {
     /// Something changed in Windows: read the current track again.
     Refresh,
@@ -130,7 +133,6 @@ struct Inner {
 
 impl Inner {
     /// A new state from the media thread.
-    #[cfg_attr(not(windows), allow(dead_code))]
     fn changed(self: &Arc<Self>, track: Option<Track>) {
         let previous = std::mem::replace(&mut *self.track.lock().unwrap(), track.clone());
         // Something to control appeared or went away: the keys follow.
@@ -205,10 +207,6 @@ impl Module for Media {
         t!("media.name")
     }
 
-    fn available(&self) -> bool {
-        cfg!(windows)
-    }
-
     fn description(&self) -> String {
         t!("media.description")
     }
@@ -217,12 +215,9 @@ impl Module for Media {
         let _ = self.inner.host.set(host.clone());
         *self.inner.settings.lock().unwrap() = host.load_settings();
         self.inner.running.store(true, Ordering::Relaxed);
-        #[cfg(windows)]
-        {
-            let inner = Arc::clone(&self.inner);
-            let commands = session::spawn(move |track| inner.changed(track));
-            *self.inner.commands.lock().unwrap() = Some(commands);
-        }
+        let inner = Arc::clone(&self.inner);
+        let commands = session::spawn(move |track| inner.changed(track));
+        *self.inner.commands.lock().unwrap() = Some(commands);
         self.inner.capture_keys();
         if !self.inner.ticker_started.swap(true, Ordering::Relaxed) {
             spawn_ticker(Arc::clone(&self.inner));

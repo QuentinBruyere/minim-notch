@@ -212,7 +212,8 @@ pub fn emit_status(app: &AppHandle) {
 /// `tauri::generate_context!()` in the calling binary: its tauri.conf.json
 /// decides the product, the front-end and the bundle.
 pub fn run(context: tauri::Context, mut modules: Vec<Box<dyn Module>>) {
-    modules.retain(|m| m.available());
+    #[cfg(target_os = "linux")]
+    platform::before_start();
     tauri::Builder::default()
         // A second launch would fail to bind the hook port: bring the running
         // one forward instead, notch and settings (e.g. from the Start menu).
@@ -334,7 +335,7 @@ pub fn run(context: tauri::Context, mut modules: Vec<Box<dyn Module>>) {
             let window = app
                 .get_webview_window(NOTCH_LABEL)
                 .expect("notch window is declared in tauri.conf.json");
-            #[cfg(target_os = "macos")]
+            #[cfg(not(windows))]
             platform::setup(&window)?;
             platform::hide_frame(&window)?;
             platform::track_foreground(&window)?;

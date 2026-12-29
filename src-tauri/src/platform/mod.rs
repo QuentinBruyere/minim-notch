@@ -62,6 +62,15 @@ pub use windows::{
     track_foreground,
 };
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::{
+    before_start, bring_to_front, cursor_known_everywhere, foreground_class,
+    fullscreen_on_notch_screen, give_back_foreground, os_version, prepare_overlay,
+    restrict_to_shapes, set_size, setup,
+};
+
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -70,45 +79,20 @@ pub use macos::{
     has_camera_notch, os_version, prepare_overlay, restrict_to_shapes, setup,
 };
 
-#[cfg(not(any(windows, target_os = "macos")))]
-pub fn prepare_overlay(_window: &tauri::WebviewWindow) -> tauri::Result<()> {
-    Ok(())
-}
-
 #[cfg(not(windows))]
 pub fn track_foreground(_notch: &tauri::WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
-
-#[cfg(not(any(windows, target_os = "macos")))]
-pub fn give_back_foreground() {}
 
 #[cfg(not(windows))]
 pub fn hide_frame(_window: &tauri::WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
-pub fn fullscreen_on_notch_screen(_notch: &tauri::WebviewWindow) -> bool {
-    false
-}
-
-/// On Linux the window itself is resized around the cards for now.
-#[cfg(not(any(windows, target_os = "macos")))]
-pub fn restrict_to_shapes(
-    window: &tauri::WebviewWindow,
-    _edge: crate::placement::Edge,
-    shapes: &[Shape],
-) -> tauri::Result<()> {
-    let left = shapes.iter().map(|s| s.x).min().unwrap_or(0);
-    let top = shapes.iter().map(|s| s.y).min().unwrap_or(0);
-    let right = shapes.iter().map(|s| s.x + s.width).max().unwrap_or(0);
-    let bottom = shapes.iter().map(|s| s.y + s.height).max().unwrap_or(0);
-    window.set_size(tauri::PhysicalSize::new(
-        (right - left) as u32,
-        (bottom - top) as u32,
-    ))?;
-    crate::notch::place(window)
+/// The cursor is known wherever it is (`watch_leave`).
+#[cfg(not(target_os = "linux"))]
+pub fn cursor_known_everywhere() -> bool {
+    true
 }
 
 /// Taking keys over needs a system-wide keyboard hook: Windows only for now.
@@ -125,22 +109,7 @@ pub fn set_resistance_rect(_rect: crate::resistance::Rect) {}
 #[cfg(not(windows))]
 pub fn set_resistance_strength(_strength: crate::resistance::Strength) {}
 
-#[cfg(not(any(windows, target_os = "macos")))]
-pub fn bring_to_front(window: &tauri::WebviewWindow) -> tauri::Result<()> {
-    window.set_focus()
-}
-
 #[cfg(not(windows))]
 pub fn take_breakthrough() -> Option<crate::resistance::Breakthrough> {
     None
-}
-
-#[cfg(not(any(windows, target_os = "macos")))]
-pub fn foreground_class() -> String {
-    String::new()
-}
-
-#[cfg(not(any(windows, target_os = "macos")))]
-pub fn os_version() -> String {
-    std::env::consts::OS.to_owned()
 }

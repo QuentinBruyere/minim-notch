@@ -44,6 +44,14 @@ objc2-core-foundation = "0.3"
 objc2-core-graphics = "0.3"
 objc2-foundation = "0.3"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The notch window (same GTK as Tauri), other apps' windows (X11), players
+# (D-Bus) and their covers.
+gtk = "0.18"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+x11rb = "0.13"
+zbus = "5"
+
 [target.'cfg(windows)'.dependencies]
 # Core Audio for the volume module (COM interfaces), media transport controls
 # for the media module (WinRT); same version as Tauri's.

@@ -129,32 +129,9 @@ jobs:
       - name: Build the installer
         run: pnpm tauri build --target universal-apple-darwin
 
-      # Starts it for real: pictures of the closed and open notch, and its log.
+      # Starts it for real, with pictures of the closed and open notch.
       - name: Try it
-        run: |
-          mkdir -p "$RUNNER_TEMP/try"
-          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/Minim Notch.app"
-          codesign -dv "$APP" 2>&1 | head -5
-          open "$APP"
-          sleep 12
-          screencapture -x "$RUNNER_TEMP/try/closed.png" || true
-          cat > "$RUNNER_TEMP/move.swift" <<'SWIFT'
-          import CoreGraphics
-          import Foundation
-          let width = CGDisplayBounds(CGMainDisplayID()).width
-          for y in stride(from: 200.0, through: 12.0, by: -8.0) {
-            CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
-                    mouseCursorPosition: CGPoint(x: width / 2, y: y), mouseButton: .left)?
-              .post(tap: .cghidEventTap)
-            usleep(15000)
-          }
-          SWIFT
-          swift "$RUNNER_TEMP/move.swift" || true
-          sleep 2
-          screencapture -x "$RUNNER_TEMP/try/open.png" || true
-          cp ~/Library/Logs/dev.minim-notch.app/*.log "$RUNNER_TEMP/try/" || true
-          cat "$RUNNER_TEMP"/try/*.log || true
-          pgrep -fl "Minim Notch.app"
+        run: bash scripts/try-macos.sh "src-tauri/target/universal-apple-darwin/release/bundle/macos/Minim Notch.app" "$RUNNER_TEMP/try"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -163,4 +140,52 @@ jobs:
           path: |
             ${{ runner.temp }}/try
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          retention-days: 7
+
+  linux-installer:
+    name: Linux installer, started once
+    if: github.event_name == 'workflow_dispatch'
+    # The oldest supported: what is built there runs on later ones.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the system libraries Tauri needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install front-end dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the installers
+        run: pnpm tauri build
+
+      - name: Try it
+        run: |
+          sudo apt-get install -y ./src-tauri/target/release/bundle/deb/*.deb
+          sudo apt-get install -y xvfb openbox picom xdotool wmctrl imagemagick xterm x11-xserver-utils pulseaudio dbus-x11 python3-dbus python3-gi
+          bash scripts/try-linux.sh "$RUNNER_TEMP/try"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-try
+          path: |
+            ${{ runner.temp }}/try
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
           retention-days: 7
