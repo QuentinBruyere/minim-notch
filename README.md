@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/QuentinBruyere/minim-notch/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/QuentinBruyere/minim-notch/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
-![Platform: Windows](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey)
+![Platforms: Windows, macOS, Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 [![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
 [![Rust](https://img.shields.io/badge/Rust-black?logo=rust)](https://www.rust-lang.org)
 [![Svelte](https://img.shields.io/badge/Svelte%205-FF3E00?logo=svelte&logoColor=white)](https://svelte.dev)
@@ -37,7 +37,7 @@ It was first designed to follow my Claude Code sessions and their states. Over t
 
 Follow what comes next on the [roadmap](https://minim-notch.com/roadmap/).
 
-> **Platform status**: Windows 11 and 10 today. macOS and Linux are planned.
+> **Platform status**: Windows 11 and 10, where it is used every day. macOS 11 or later and Linux (Ubuntu 22.04 or later first) are brand new: [tell me](https://github.com/QuentinBruyere/minim-notch/issues) what does not work.
 
 ## Features
 
@@ -59,8 +59,8 @@ Follow what comes next on the [roadmap](https://minim-notch.com/roadmap/).
 | **Date and time** | The time and the date, in the format you like. |
 | **Stopwatch** | Start, pause and reset, right from the notch. |
 | **Timer** | A countdown that rings when it is over. Type its duration, or nudge it with − and + by a step of your choice. |
-| **Volume** (Windows) | A slider and a mute button, shown for a moment when the volume changes. Optionally replaces the Windows volume pop-up: the volume keys then show in the notch only. |
-| **Media** (Windows) | What is playing on the computer (music, video, podcast), from any app, with its cover, its progress along the closed notch's outline and play / pause / next buttons. A long title scrolls once, and a playing track fades after a few seconds so it does not catch the eye. Optionally takes over the media keys from Windows, whose pop-up then stays hidden. |
+| **Volume** | A slider and a mute button, shown for a moment when the volume changes. On Windows, optionally replaces the system volume pop-up: the volume keys then show in the notch only. |
+| **Media** | What is playing on the computer (music, video, podcast), from any app (on macOS, Spotify and Apple Music only, without the cover), with its cover, its progress along the closed notch's outline and play / pause / next buttons. A long title scrolls once, and a playing track fades after a few seconds so it does not catch the eye. On Windows, optionally takes over the media keys, and the system pop-up stays hidden. |
 | **Companion** | A companion that reacts to everything happening in the notch: music, a timer ringing, the time of day. |
 | **Blank notch** | Shows nothing: place it in the module list, and when no module above it is active, the closed notch stays black. The modules below are still there when you open the notch. |
 
@@ -74,9 +74,15 @@ From the settings, Minim Notch adds hooks to your Claude Code settings (`~/.clau
 
 ## Download
 
-**Windows 10 / 11**: open the [latest release](https://github.com/QuentinBruyere/minim-notch/releases/latest), download `Minim.Notch_<version>_x64-setup.exe` and run it. Minim Notch then tells you when a new version is out.
+Open the [latest release](https://github.com/QuentinBruyere/minim-notch/releases/latest) and download the file for your system. Minim Notch then tells you when a new version is out.
 
-macOS and Linux are not supported yet.
+- **Windows 10 / 11**: `Minim.Notch_<version>_x64-setup.exe`, then run it.
+- **macOS 11 or later** (Intel and Apple silicon): `Minim.Notch_<version>_universal.dmg`, then drag Minim Notch to Applications.
+- **Ubuntu 22.04 or later, Debian**: `Minim.Notch_<version>_amd64.deb`. Other distributions: the `.AppImage`.
+
+macOS blocks the first launch, because the app is not signed with a paid Apple account yet: open System Settings, Privacy & Security, and click "Open Anyway".
+
+On Linux, the notch is an X11 window, through XWayland in a Wayland session. There, it cannot tell that a native Wayland app is in full screen.
 
 Windows may warn about an unknown publisher (SmartScreen): the installer is not signed with a paid certificate yet. Click "More info", then "Run anyway".
 
@@ -87,7 +93,7 @@ Requirements: [Rust](https://rustup.rs/), [Node.js](https://nodejs.org/) and [pn
 ```sh
 pnpm install
 pnpm tauri dev      # run with hot reload
-pnpm tauri build    # build the installer (Windows: NSIS)
+pnpm tauri build    # build the installers of your system
 ```
 
 Checks run by the CI:

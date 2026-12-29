@@ -4,7 +4,7 @@ on:
   push:
     branches: [dev, main]
   pull_request:
-  # Run by hand, it also builds the macOS app and starts it.
+  # Run by hand, it also builds the app and starts it on each system.
   workflow_dispatch:
     inputs:
       macos_runner:
@@ -188,4 +188,41 @@ jobs:
             ${{ runner.temp }}/try
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage
+          retention-days: 7
+
+  windows-app:
+    name: Windows app, started once
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install front-end dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the app
+        run: pnpm tauri build --no-bundle
+
+      - name: Try it
+        shell: pwsh
+        run: scripts/try-windows.ps1 src-tauri/target/release/minim-notch.exe "$env:RUNNER_TEMP/try"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-try
+          path: ${{ runner.temp }}/try
           retention-days: 7
