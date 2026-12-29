@@ -371,6 +371,15 @@ pub fn run(context: tauri::Context, mut modules: Vec<Box<dyn Module>>) {
                 log::info!("notch took the focus, given back");
                 platform::give_back_foreground();
             }
+            // GTK also reports a resize when the window only moved: placing it
+            // again would move it, and so on forever.
+            #[cfg(target_os = "linux")]
+            if let WindowEvent::Resized(size) = event {
+                static LAST: Mutex<Option<tauri::PhysicalSize<u32>>> = Mutex::new(None);
+                if LAST.lock().unwrap().replace(*size) == Some(*size) {
+                    return;
+                }
+            }
             // On a DPI change the window still has its old size when this event fires,
             // and Windows then applies its own suggested rect. Re-center afterwards,
             // once the event loop is done with the resize: window calls made from

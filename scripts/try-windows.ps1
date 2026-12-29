@@ -27,7 +27,7 @@ function Front($when) {
   [void][Native]::GetWindowText([Native]::GetForegroundWindow(), $text, 200)
   "${when}: $text" | Tee-Object -Append "$out/checks.txt"
 }
-function Move($y) {
+function Slide($y) {
   for ($i = 20; $i -ge 0; $i--) { [void][Native]::SetCursorPos($screen.Width / 2, $y + $i * 4); Start-Sleep -Milliseconds 15 }
 }
 Start-Process notepad
@@ -35,12 +35,13 @@ Start-Sleep 3
 $app = Start-Process $exe -PassThru
 Start-Sleep 12
 Shot '1-closed'; Front 'before'
-Move 14; Start-Sleep 2
+"running: $(-not $app.HasExited)" | Tee-Object -Append "$out/checks.txt"
+Slide 14; Start-Sleep 2
 Shot '2-open'
 [Native]::mouse_event(2, 0, 0, 0, 0); [Native]::mouse_event(4, 0, 0, 0, 0)
 Start-Sleep 1
 Front 'after a click on the notch'
-Move 500; Start-Sleep 2
+Slide 500; Start-Sleep 2
 Shot '3-closed-again'
 Get-Content "$env:LOCALAPPDATA/dev.minim-notch.app/logs/*.log" | Tee-Object "$out/minim-notch.log"
 if ($app.HasExited) { throw 'Minim Notch has quit' }
