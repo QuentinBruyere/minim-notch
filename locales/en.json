@@ -317,6 +317,7 @@
   "timer.step_hint": "What the − and + buttons around the duration take off or add.",
   "timer.step_invalid": "This step is not offered",
   "tray.quit": "Quit Minim Notch",
+  "tray.restart": "Restart Minim Notch",
   "tray.settings": "Settings…",
   "tray.toggle": "Show / hide the notch",
   "tray.update": "Update available ({version})",
